@@ -10,6 +10,7 @@ class Webhook
 
     const SECRET_OPTION = 'cslfw_webhook_secret';
 
+    private $apiBaseUrl = 'https://api-v2.cargo.co.il';
     private $apiKey;
     private $headers;
     /**
@@ -231,7 +232,7 @@ class Webhook
         $headers = [
             "Authorization" => "Bearer {$data['cslfw_api_key']}",
         ];
-        $response = $this->get("https://api-v2.cargo.co.il/api/token/auth", [], $headers);
+        $response = $this->get("{$this->apiBaseUrl}/api/token/auth", [], $headers);
 
         if ($response && !$response->errors && !empty($data['cslfw_api_key'])) {
             if (empty($this->apiKey)) {
@@ -381,7 +382,7 @@ class Webhook
         $args['webhook_id'] = $webhookId;
         $args['id'] = $webhookId;
 
-        $response =  $this->post("https://api-v2.cargo.co.il/api/webhooks/update", $args, $this->headers);
+        $response =  $this->post("{$this->apiBaseUrl}/api/webhooks/update", $args, $this->headers);
 
         if (get_option('cslfw_debug_mode')) {
             $logs = new \CSLFW_Logs();
@@ -401,7 +402,7 @@ class Webhook
     {
         $args = $this->getWebhookArgs($customerCode);
 
-        $response =  $this->post("https://api-v2.cargo.co.il/api/webhooks/create", $args, $this->headers);
+        $response =  $this->post("{$this->apiBaseUrl}/api/webhooks/create", $args, $this->headers);
 
         if (get_option('cslfw_debug_mode')) {
 
@@ -428,7 +429,7 @@ class Webhook
             'customer_code' => $customerCode,
         ];
 
-        $response =  $this->delete("https://api-v2.cargo.co.il/api/webhooks/delete", $args, $this->headers);
+        $response =  $this->delete("{$this->apiBaseUrl}/api/webhooks/delete", $args, $this->headers);
 
         if (get_option('cslfw_debug_mode')) {
             $logs = new \CSLFW_Logs();
