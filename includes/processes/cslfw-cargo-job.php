@@ -1,5 +1,5 @@
 <?php
-
+if ( ! defined( 'ABSPATH' ) ) exit;
 if ( ! class_exists( 'CSLFW_Cargo_Job' ) ) {
 	abstract class CSLFW_Cargo_Job {
 

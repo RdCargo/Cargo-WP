@@ -96,8 +96,6 @@ class Webhook
         }
 
         return true;
-
-        return true;
     }
 
     /**
@@ -115,6 +113,14 @@ class Webhook
         global $wpdb;
 
         $data = $request->get_params();
+
+        if (empty($data['shipment_id'])) {
+            return array(
+                'success' => false,
+                'data' => null,
+                'message' => 'Failed to update database',
+            );
+        }
 
         if ($this->helpers->HPOS_enabled()) {
             $tableName = 'wc_orders_meta';

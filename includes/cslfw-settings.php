@@ -3,6 +3,7 @@
  * Main Settings
  *
  */
+if ( ! defined( 'ABSPATH' ) ) exit;
 
 use CSLFW\Includes\CSLFW_Helpers;
 

@@ -3,7 +3,7 @@
  * Plugin Name: Cargo Shipping Location for WooCommerce
  * Plugin URI: https://cargo.co.il/
  * Description: Location Selection for Shipping Method for WooCommerce
- * Version: 5.7.1
+ * Version: 6.0
  * Author: Astraverdes
  * Author URI: https://astraverdes.com/
  * License: GPLv2 or later
@@ -11,9 +11,9 @@
  * Text Domain: cargo-shipping-location-for-woocommerce
  * Requires Plugins: woocommerce
  * Requires at least: 6.2
- * Tested up to: 7.1
+ * Tested up to: 7.1.4
  * WC requires at least: 6.0.0
- * WC tested up to: 9.2.3
+ * WC tested up to: 11.2.1
  */
 
 use CSLFW\Includes\CargoAPI\Cargo;
@@ -36,7 +36,7 @@ if ( !defined( 'CSLFW_PATH' ) ) {
 }
 
 if ( !defined( 'CSLFW_VERSION' ) ) {
-    define( 'CSLFW_VERSION', '5.7.1' );
+    define( 'CSLFW_VERSION', '6.0' );
 }
 
 if (!isset($cslfw_cargo_autoloader) || $cslfw_cargo_autoloader === false) {
