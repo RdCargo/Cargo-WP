@@ -3,7 +3,7 @@
  * Plugin Name: Cargo Shipping Location for WooCommerce
  * Plugin URI: https://cargo.co.il/
  * Description: Location Selection for Shipping Method for WooCommerce
- * Version: 6.0
+ * Version: 6.0.1
  * Author: Astraverdes
  * Author URI: https://astraverdes.com/
  * License: GPLv2 or later
@@ -82,6 +82,10 @@ if( !class_exists('CSLFW_Cargo') ) {
             new CSLFW_ShipmentsPage();
 
             add_action('before_woocommerce_init', [$this, 'hpos_compability']);
+
+            // Protect the log directory on upgrade, including on stores that
+            // are no longer creating shipments and so never hit the log write.
+            add_action('admin_init', [$this->logs, 'ensure_log_dir_protected']);
 
             add_action('woocommerce_checkout_update_order_meta', [$this, 'custom_checkout_field_update_order_meta']);
             add_action('woocommerce_checkout_order_processed', [$this, 'transfer_order_data_for_shipment'], 10, 1);

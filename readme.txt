@@ -4,7 +4,7 @@ Tags: woo-commerce, woocommerce, delivery, shipment, cargo
 Requires at least: 6.2
 Tested up to: 7.1.4
 Requires PHP: 7.4
-Stable tag: 6.0
+Stable tag: 6.0.1
 License: GPLv2 or later
 License URI: http://www.gnu.org/licenses/gpl-2.0.html
 
@@ -188,3 +188,7 @@ We use [CARGO API](https://cargo11.docs.apiary.io/) in order to integrate woocom
 
 == 6.0 ==
 * Fix loggging, and minor bugs
+
+== 6.0.1 ==
+* Security: shipping logs are no longer readable over the web. The log directory is now denied to the web server and log filenames carry a per-site random suffix.
+* Security: existing log files are renamed on upgrade so their old, guessable paths stop working. No log content is deleted.

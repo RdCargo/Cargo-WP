@@ -15,6 +15,10 @@ if ( class_exists( 'CSLFW_Logs', false ) ) {
 if( !class_exists('CSLFW_Logs') ) {
     class CSLFW_Logs
     {
+        /**
+         * Bump to re-run the directory guards on sites that already ran them.
+         */
+        const LOG_GUARD_VERSION = '1';
 
         /**
          * @var CSLFW_Helpers
@@ -80,6 +84,155 @@ if( !class_exists('CSLFW_Logs') ) {
         }
 
         /**
+         * Write the web-server guards that keep the log directory private.
+         *
+         * The logs live under wp-content/uploads, which the web server hands
+         * out directly, and the filename used to be nothing but a date. That
+         * made order_log_<today>.txt fetchable by anyone who could guess the
+         * date, exposing customer names, phones, emails and street addresses.
+         *
+         * Called on every write rather than only at directory creation, so
+         * installs upgrading from 6.0 and earlier get protected as well, not
+         * just fresh ones. Both files are written only when missing, so the
+         * cost after the first call is two stat() calls.
+         *
+         * Note this only covers Apache. A host running nginx on its own
+         * ignores .htaccess entirely, which is why the filename also carries
+         * a random suffix. See get_log_suffix().
+         *
+         * @param string $dir Absolute path to the log directory.
+         * @return void
+         */
+        protected function protect_log_dir( $dir ) {
+            global $wp_filesystem;
+
+            $htaccess = $dir . '/.htaccess';
+            if ( ! $wp_filesystem->exists( $htaccess ) ) {
+                $rules = "# Cargo Shipping Location: these logs contain personal data.\n"
+                       . "# Deny all direct web access.\n"
+                       . "<IfModule mod_authz_core.c>\n"
+                       . "    Require all denied\n"
+                       . "</IfModule>\n"
+                       . "<IfModule !mod_authz_core.c>\n"
+                       . "    Order allow,deny\n"
+                       . "    Deny from all\n"
+                       . "</IfModule>\n";
+                $wp_filesystem->put_contents( $htaccess, $rules, FS_CHMOD_FILE );
+            }
+
+            // Stops directory listing on servers that have indexes enabled.
+            $index = $dir . '/index.html';
+            if ( ! $wp_filesystem->exists( $index ) ) {
+                $wp_filesystem->put_contents( $index, '', FS_CHMOD_FILE );
+            }
+        }
+
+        /**
+         * Ensure the guards exist even on sites that never write another log.
+         *
+         * protect_log_dir() runs on write, which covers stores that are still
+         * creating shipments. A store that has gone quiet would otherwise keep
+         * serving its existing logs indefinitely, since nothing would ever
+         * trigger the write path again. Run the guards once per site from
+         * wp-admin to close that gap.
+         *
+         * Keyed on a version constant so that a later change to the rules can
+         * be rolled out by bumping it.
+         *
+         * @return void
+         */
+        public function ensure_log_dir_protected() {
+            global $wp_filesystem;
+
+            if ( get_option( 'cslfw_log_guard' ) === self::LOG_GUARD_VERSION ) {
+                return;
+            }
+
+            $this->get_wp_filesystem();
+
+            if ( ! $wp_filesystem || ! $wp_filesystem->is_dir( $this->logs_dir ) ) {
+                return;
+            }
+
+            $this->protect_log_dir( $this->logs_dir );
+            $this->migrate_legacy_logs();
+
+            update_option( 'cslfw_log_guard', self::LOG_GUARD_VERSION, false );
+        }
+
+        /**
+         * Rename pre-6.0.1 logs so their paths stop being guessable.
+         *
+         * Logs written before this release were named order_log_<date>.txt,
+         * so anyone could fetch one by guessing the date. A deny rule does not
+         * rescue them: plenty of hosts ignore .htaccess altogether and serve
+         * .txt straight through, so renaming is the only mitigation that holds
+         * regardless of server configuration.
+         *
+         * Deliberately non-destructive. Nothing is deleted and no content is
+         * read or rewritten, so the merchant keeps their history and the files
+         * stay listed, viewable and deletable in the admin log viewer.
+         *
+         * @return int Number of files renamed.
+         */
+        protected function migrate_legacy_logs() {
+            global $wp_filesystem;
+
+            // Eight digits then .txt, so files already carrying a suffix are
+            // left alone and the migration is safe to run more than once.
+            $legacy = glob( $this->logs_dir . '/order_log_[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9].txt' );
+
+            if ( empty( $legacy ) ) {
+                return 0;
+            }
+
+            $suffix  = $this->get_log_suffix();
+            $renamed = 0;
+
+            foreach ( $legacy as $path ) {
+                $date   = substr( basename( $path ), strlen( 'order_log_' ), 8 );
+                $target = sprintf( '%s/order_log_%s-%s.txt', $this->logs_dir, $date, $suffix );
+
+                // Never clobber today's live log, or an earlier migration.
+                $attempt = 2;
+                while ( $wp_filesystem->exists( $target ) ) {
+                    $target = sprintf( '%s/order_log_%s-%s-%d.txt', $this->logs_dir, $date, $suffix, $attempt );
+                    $attempt++;
+                }
+
+                if ( $wp_filesystem->move( $path, $target, false ) ) {
+                    $renamed++;
+                }
+            }
+
+            return $renamed;
+        }
+
+        /**
+         * Per-install random suffix for log filenames.
+         *
+         * A date alone is guessable, which leaves the deny rule as the only
+         * thing between the log and the public. With a suffix, a host that
+         * ignores .htaccess still will not serve the file to someone who has
+         * not already been told the name.
+         *
+         * Generated once and stored, so the admin log viewer keeps finding
+         * earlier days' files instead of orphaning a new file every request.
+         *
+         * @return string Alphanumeric, safe to put in a filename.
+         */
+        protected function get_log_suffix() {
+            $suffix = get_option( 'cslfw_log_suffix' );
+
+            if ( ! $suffix ) {
+                $suffix = wp_generate_password( 16, false, false );
+                add_option( 'cslfw_log_suffix', $suffix, '', false );
+            }
+
+            return $suffix;
+        }
+
+        /**
          * @param $msg
          *
          * Add Log for Order
@@ -102,7 +255,10 @@ if( !class_exists('CSLFW_Logs') ) {
                 $wp_filesystem->mkdir($upload_dir, FS_CHMOD_DIR);
             }
 
-            $path = $upload_dir . '/order_log_' . gmdate('Ymd') . '.txt';
+            // Keep the directory out of reach of the web server.
+            $this->protect_log_dir($upload_dir);
+
+            $path = $upload_dir . '/order_log_' . gmdate('Ymd') . '-' . $this->get_log_suffix() . '.txt';
 
             // Build message
             $timestamp = '[' . gmdate('Y-m-d H:i:s') . '] ';
